@@ -42,3 +42,6 @@ application-local*.properties
 application-local*.yml
 *.pem
 *.key
+
+# Local admin login note (contains a password). Never commit.
+ADMIN_ACCESS.md

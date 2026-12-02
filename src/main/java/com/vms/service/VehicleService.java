@@ -6,8 +6,12 @@ import com.vms.dto.VehicleResponse;
 import com.vms.dto.VehicleUpdateRequest;
 import com.vms.entity.Vehicle;
 import com.vms.entity.VehicleStatus;
+import com.vms.exception.BusinessRuleException;
 import com.vms.exception.DuplicateVehicleNumberException;
 import com.vms.exception.ResourceNotFoundException;
+import com.vms.repository.AssignmentRepository;
+import com.vms.repository.MaintenanceRecordRepository;
+import com.vms.repository.VehicleDocumentRepository;
 import com.vms.repository.VehicleRepository;
 import com.vms.repository.VehicleSpecifications;
 import java.util.Locale;
@@ -22,6 +26,9 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>Vehicle number is unique. It is normalised (trimmed, inner whitespace collapsed, upper-cased)
  *       before every check, so "dhaka  1" and "DHAKA 1" are the same vehicle.</li>
  *   <li>Status defaults to ACTIVE when not provided on creation.</li>
+ *   <li>A vehicle with an active driver assignment must stay ACTIVE and cannot be deleted; end the assignment
+ *       first.</li>
+ *   <li>Deleting a vehicle also removes its documents, maintenance records and assignment history.</li>
  * </ul>
  */
 @Service
@@ -29,9 +36,16 @@ import org.springframework.transaction.annotation.Transactional;
 public class VehicleService {
 
     private final VehicleRepository repository;
+    private final AssignmentRepository assignments;
+    private final VehicleDocumentRepository documents;
+    private final MaintenanceRecordRepository maintenance;
 
-    public VehicleService(VehicleRepository repository) {
+    public VehicleService(VehicleRepository repository, AssignmentRepository assignments,
+            VehicleDocumentRepository documents, MaintenanceRecordRepository maintenance) {
         this.repository = repository;
+        this.assignments = assignments;
+        this.documents = documents;
+        this.maintenance = maintenance;
     }
 
     @Transactional
@@ -51,8 +65,13 @@ public class VehicleService {
         return VehicleResponse.from(find(id));
     }
 
-    public PageResponse<VehicleResponse> search(VehicleStatus status, String text, Pageable pageable) {
-        var spec = VehicleSpecifications.hasStatus(status).and(VehicleSpecifications.matchesText(text));
+    public PageResponse<VehicleResponse> search(VehicleStatus status, String text, String type, String company,
+            Boolean assigned, Pageable pageable) {
+        var spec = VehicleSpecifications.hasStatus(status)
+                .and(VehicleSpecifications.matchesText(text))
+                .and(VehicleSpecifications.hasType(type))
+                .and(VehicleSpecifications.hasCompany(company))
+                .and(VehicleSpecifications.isAssigned(assigned));
         return PageResponse.from(repository.findAll(spec, pageable), VehicleResponse::from);
     }
 
@@ -62,6 +81,13 @@ public class VehicleService {
         String vehicleNumber = normalizeVehicleNumber(request.vehicleNumber());
         if (repository.existsByVehicleNumberAndIdNot(vehicleNumber, id)) {
             throw new DuplicateVehicleNumberException(vehicleNumber);
+        }
+
+        if (request.status() != VehicleStatus.ACTIVE) {
+            assignments.findByVehicle_IdAndUnassignedAtIsNull(id).ifPresent(a -> {
+                throw new BusinessRuleException(vehicle.getVehicleNumber() + " is currently driven by "
+                        + a.getDriver().getFullName() + ". End the assignment before changing the vehicle's status.");
+            });
         }
 
         vehicle.setVehicleNumber(vehicleNumber);
@@ -75,7 +101,15 @@ public class VehicleService {
 
     @Transactional
     public void delete(Long id) {
-        repository.delete(find(id));
+        Vehicle vehicle = find(id);
+        assignments.findByVehicle_IdAndUnassignedAtIsNull(id).ifPresent(a -> {
+            throw new BusinessRuleException(vehicle.getVehicleNumber() + " is currently driven by "
+                    + a.getDriver().getFullName() + ". End the assignment before deleting the vehicle.");
+        });
+        assignments.deleteByVehicle_Id(id);
+        documents.deleteByVehicle_Id(id);
+        maintenance.deleteByVehicle_Id(id);
+        repository.delete(vehicle);
     }
 
     private Vehicle find(Long id) {

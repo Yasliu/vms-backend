@@ -51,6 +51,18 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return body;
     }
 
+    @ExceptionHandler(BusinessRuleException.class)
+    ProblemDetail handleBusinessRule(BusinessRuleException ex) {
+        return problem(HttpStatus.UNPROCESSABLE_ENTITY, "Business rule violation", ex.getMessage());
+    }
+
+    @ExceptionHandler(DuplicateLicenseNumberException.class)
+    ProblemDetail handleDuplicateLicense(DuplicateLicenseNumberException ex) {
+        ProblemDetail pd = problem(HttpStatus.CONFLICT, "Duplicate licence number", ex.getMessage());
+        pd.setProperty("licenseNumber", ex.getLicenseNumber());
+        return pd;
+    }
+
     @ExceptionHandler(DuplicateVehicleNumberException.class)
     ProblemDetail handleDuplicateVehicleNumber(DuplicateVehicleNumberException ex) {
         ProblemDetail pd = problem(HttpStatus.CONFLICT, "Duplicate vehicle number", ex.getMessage());

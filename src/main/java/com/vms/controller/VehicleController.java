@@ -44,8 +44,11 @@ public class VehicleController {
     public PageResponse<VehicleResponse> search(
             @RequestParam(required = false) VehicleStatus status,
             @RequestParam(required = false) String q,
+            @RequestParam(required = false) String type,
+            @RequestParam(required = false) String company,
+            @RequestParam(required = false) Boolean assigned,
             @PageableDefault(size = 20, sort = "id", direction = Sort.Direction.ASC) Pageable pageable) {
-        return service.search(status, q, pageable);
+        return service.search(status, q, type, company, assigned, pageable);
     }
 
     @GetMapping("/{id}")
