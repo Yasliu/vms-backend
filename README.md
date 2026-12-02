@@ -72,7 +72,7 @@ Fields: `id` (generated), `vehicleNumber`, `company`, `type`, `brand`, `model`, 
 | Method | Path | Notes |
 |---|---|---|
 | POST | `/` | 201 + `Location` |
-| GET | `/?status=&q=&page=&size=&sort=` | Paged (default 20, max 100, sorted by `id`); `sort=vehicleNumber,desc`; `q` searches number, company, type, brand, model |
+| GET | `/?status=&type=&company=&assigned=&q=&page=&size=&sort=` | Paged (default 20, max 100, sorted by `id`); `sort=vehicleNumber,desc`; `q` searches number, company, type, brand, model; `assigned=true` / `false` = has a driver or not |
 | GET | `/{id}` | 404 if unknown |
 | PUT | `/{id}` | Full update of the editable fields |
 | DELETE | `/{id}` | 204 |
@@ -83,7 +83,24 @@ Every error is `application/problem+json` (`status`, `title`, `detail`, `instanc
 
 POST/PUT bodies use request DTOs and responses use `VehicleResponse`; JPA entities are never serialised.
 
+## Fleet management
+
+Drivers, vehicle documents with expiry tracking, maintenance, driver-to-vehicle assignment, an expiry list and a dashboard, all behind the same bearer token:
+
+| Path | What |
+|---|---|
+| `/api/v1/drivers` | Driver CRUD, search, licence-expiry and assignment filters |
+| `/api/v1/documents` | Vehicle documents (type, number, issue/expiry dates), filter by vehicle, type, expiry state |
+| `/api/v1/maintenance` | Services and repairs with status workflow, cost, overdue flag; keeps the vehicle's status in step |
+| `/api/v1/assignments` | Put a driver in a vehicle, end it, keep the history |
+| `GET /api/v1/expiries` | Expired and soon-to-expire documents and licences in one list |
+| `GET /api/v1/dashboard` | Fleet counts, what needs attention, upcoming work |
+
+Endpoints, fields, business rules and the exact meaning of "expiring soon" are in [`docs/FLEET_API.md`](docs/FLEET_API.md). Settings: `EXPIRY_WARNING_DAYS` (default 30) and `FLEET_TIME_ZONE` (default `UTC`).
+
 ## Not done yet
+
+- **Document files:** documents hold metadata and expiry dates only; uploading and storing the scanned file (disk or object storage) is a follow-up.
 
 - **Roles beyond ADMIN, login rate limiting / lockout, token refresh and revocation.** Tokens are valid until they expire.
 - **DB migrations:** Flyway + `JPA_DDL_AUTO=validate` before production.
