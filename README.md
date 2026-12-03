@@ -102,6 +102,17 @@ Documents can carry a PDF, PNG or JPEG file (up to 5 MB, checked by content, sto
 
 Supabase exposes unprotected `public` tables through its REST API. Run the one-off script in [`docs/SUPABASE_SECURITY.md`](docs/SUPABASE_SECURITY.md) (Row Level Security on every table, including ones created later); it does not affect this backend.
 
+## Free hosting: cold starts and pausing
+
+On free plans the first request after a quiet spell is slow, and that is not a bug:
+
+- **Render** stops a free web service after about 15 minutes without traffic. Waking it takes roughly a minute (start the container, about 20 seconds for Spring to boot, then the first database connection). The web app allows 90 seconds for sign-in and sends a wake-up request as soon as the login screen opens, so the server is already starting while the person types.
+- **Supabase** pauses a free project after about a week without database traffic; the backend then cannot start (`tenant/user ... not found`) until the project is resumed in the dashboard.
+
+To avoid both, point a free uptime monitor (UptimeRobot, cron-job.org, ...) at `https://<your-service>.onrender.com/actuator/health` every 5 to 10 minutes. That keeps the service awake, and because the health check also queries the database it counts as database traffic, so the Supabase project stays active too. In Render, set the service's *Health Check Path* to `/actuator/health`.
+
+Password hashing is not the slow part: a BCrypt check takes well under 100 ms.
+
 ## Not done yet
 
 - **Roles beyond ADMIN, login rate limiting / lockout, token refresh and revocation.** Tokens are valid until they expire.
