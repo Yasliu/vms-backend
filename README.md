@@ -67,7 +67,7 @@ Check connectivity: `GET /actuator/health` returns `"db": {"status": "UP"}` when
 
 ## Vehicles API (`/api/v1/vehicles`, requires a bearer token)
 
-Fields: `id` (generated), `vehicleNumber`, `company`, `type`, `brand`, `model`, `status` (`ACTIVE`, `INACTIVE`, `UNDER_MAINTENANCE`; defaults to `ACTIVE` on create).
+Fields: `id` (generated), `vehicleNumber`, `company`, `type`, `brand`, `model`, `status` (`ACTIVE`, `INACTIVE`, `MAINTENANCE`; defaults to `ACTIVE` on create).
 
 | Method | Path | Notes |
 |---|---|---|
@@ -96,7 +96,7 @@ Drivers, vehicle documents with expiry tracking, maintenance, driver-to-vehicle 
 | `GET /api/v1/expiries` | Expired and soon-to-expire documents and licences in one list |
 | `GET /api/v1/dashboard` | Fleet counts, what needs attention, upcoming work |
 
-Endpoints, fields, business rules and the exact meaning of "expiring soon" are in [`docs/FLEET_API.md`](docs/FLEET_API.md). Settings: `EXPIRY_WARNING_DAYS` (default 30) and `FLEET_TIME_ZONE` (default `UTC`).
+Documents can carry a PDF, PNG or JPEG file (up to 5 MB, checked by content, stored in PostgreSQL). Every list supports `q`, filters, `sort` and paging on the server, and `POST /api/v1/assignments/change` swaps a vehicle's driver in one step. Endpoints, fields, business rules and the exact meaning of "expiring soon" are in [`docs/FLEET_API.md`](docs/FLEET_API.md). Settings: `EXPIRY_WARNING_DAYS` (default 30) and `FLEET_TIME_ZONE` (default `UTC`).
 
 ## Deploying on Supabase
 
@@ -104,7 +104,6 @@ Supabase exposes unprotected `public` tables through its REST API. Run the one-o
 
 ## Not done yet
 
-- **Document files:** documents hold metadata and expiry dates only; uploading and storing the scanned file (disk or object storage) is a follow-up.
-
 - **Roles beyond ADMIN, login rate limiting / lockout, token refresh and revocation.** Tokens are valid until they expire.
+- **Object storage for document files:** files live in PostgreSQL (fine for thousands of 5 MB files); move them to S3 or Supabase Storage for a much larger archive.
 - **DB migrations:** Flyway + `JPA_DDL_AUTO=validate` before production.

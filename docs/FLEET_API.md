@@ -10,15 +10,17 @@ Everything below sits under `/api/v1` and needs `Authorization: Bearer <accessTo
 | 409 | A driver with that licence number already exists (`licenseNumber` is returned in the body). Duplicate vehicle numbers also return 409. |
 | 422 | The request is well formed but the fleet's current state forbids it, for example assigning a vehicle that already has a driver. `detail` is a plain sentence meant to be shown to people. |
 
-Lists are paged: `?page=0&size=20&sort=field,asc` (size at most 100) and return `{content, page, size, totalElements, totalPages}`. Search is `q=`. Filter values are case sensitive enums; unknown values are a 400.
+Lists are paged: `?page=0&size=20&sort=field,asc` (size at most 100) and return `{content, page, size, totalElements, totalPages}`. Search is `q=`. Searching, filtering, sorting and paging all happen in the database, never in the client.
+
+**Sorting.** `sort=property,direction[,ignorecase]`, repeatable (`sort=type,asc&sort=expiryDate,asc`). Any property of the resource works, and related ones too (`vehicle.vehicleNumber`, `driver.fullName`). Unknown properties are a 400. Examples: `/vehicles?sort=vehicleNumber,desc`, `/vehicles?sort=company,asc,ignorecase`, `/documents?sort=expiryDate,asc`, `/maintenance?sort=cost,desc`, `/assignments?sort=driver.fullName,asc`. Each list has a sensible default order (below). Filter values are case sensitive enums; unknown values are a 400.
 
 ## Vehicles (`/vehicles`)
 
-Existing CRUD, plus the filters `type=` and `company=` (exact, case-insensitive) and `assigned=true|false` (has an active driver or not), alongside `status=` and `q=`.
+Status is `ACTIVE`, `INACTIVE` or `MAINTENANCE`. Existing CRUD, plus the filters `type=` and `company=` (exact, case-insensitive) and `assigned=true|false` (has an active driver or not), alongside `status=` and `q=`.
 
-Rules added by the fleet features:
+Default sort: `id`. Rules added by the fleet features:
 
-- A vehicle with an active driver cannot be set to `INACTIVE` or `UNDER_MAINTENANCE`, nor deleted (422: end the assignment first).
+- A vehicle with an active driver cannot be set to `INACTIVE` or `MAINTENANCE`, nor deleted (422: end the assignment first).
 - Deleting a vehicle also deletes its documents, maintenance records and assignment history.
 
 ## Drivers (`/drivers`)
@@ -37,7 +39,7 @@ Rules: the licence number is stored trimmed, whitespace-collapsed and upper-case
 
 ## Documents (`/documents`)
 
-Metadata and expiry dates only. **Files are not uploaded or stored.**
+A document has its details (type, number, dates, notes) and, optionally, **one file** (PDF, PNG or JPEG).
 
 | Method | Path | Notes |
 |---|---|---|
@@ -45,9 +47,25 @@ Metadata and expiry dates only. **Files are not uploaded or stored.**
 | GET | `/?vehicleId=&type=&expiryStatus=&q=` | Default sort: `expiryDate`, soonest first. `q` searches number, title and vehicle number. |
 | GET / PUT / DELETE | `/{id}` | |
 
-Body: `vehicleId`\*, `type`\* (`REGISTRATION`, `INSURANCE`, `ROAD_TAX`, `FITNESS_CERTIFICATE`, `PERMIT`, `OTHER`), `title` (required for `OTHER`), `documentNumber`, `issueDate`, `expiryDate` (omit for documents that never expire), `notes`.
+Body: `vehicleId`\*, `type`\* (`REGISTRATION`, `INSURANCE`, `TAX_TOKEN` (the tax token), `FITNESS_CERTIFICATE`, `PERMIT`, `OTHER`), `title` (required for `OTHER`), `documentNumber`, `issueDate`, `expiryDate` (omit for documents that never expire), `notes`.
+
+The response also has `hasFile`, `fileName`, `fileContentType` and `fileSize` (null when there is no file).
 
 Rules: the expiry date cannot be before the issue date (400 on `expiryDate`). A document cannot be moved to another vehicle (422).
+
+### Document files
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/documents/{id}/file` | `multipart/form-data` with one part named `file`. Attaches the file, or replaces the existing one. Returns the document. |
+| GET | `/documents/{id}/file` | The bytes, with the real `Content-Type` and `Content-Disposition: inline` (`?download=true` makes it an attachment). 404 if there is no file. |
+| DELETE | `/documents/{id}/file` | 204; the document stays. |
+
+- Accepted: **PDF, PNG, JPEG, at most 5 MB** (exactly 5 MB is fine). The type is decided from the file's first bytes, **not** its name or the `Content-Type` the client sends, so a renamed `.html` or `.exe` is refused (400 on `file`: `must be a PDF, PNG or JPEG file`). An empty file is a 400 (`must not be empty`); a bigger one is **413**.
+- The stored name is cleaned: no path, no control characters or quotes, and an extension that matches the real type.
+- Downloads are sent with `X-Content-Type-Options: nosniff` and `Cache-Control: no-store, private`, and need the bearer token like every other call (so a browser cannot use a plain link; the web app fetches the bytes and opens them).
+- Files are stored in PostgreSQL, in `vehicle_document_files`, apart from the document row so listing documents never loads them. They are deleted with their document, and with their vehicle (`ON DELETE CASCADE`). Editing a document keeps its file.
+- **Why the database:** it works unchanged on hosts with a temporary disk (Render redeploys wipe the disk) and needs no extra service. At 5 MB per file it suits thousands of documents; for much more, move the bytes to object storage (S3 or Supabase Storage) behind the same endpoints.
 
 ## Maintenance (`/maintenance`)
 
@@ -66,7 +84,7 @@ Rules:
 - `COMPLETED` and `CANCELLED` are final: the status cannot change again (the other details can still be corrected).
 - `completedDate` is only allowed for `COMPLETED` (400 otherwise), defaults to today and cannot be in the future.
 - Work can only start (`IN_PROGRESS`) on a vehicle that is not `INACTIVE` and has no driver (422).
-- While any record is `IN_PROGRESS` the vehicle is `UNDER_MAINTENANCE`. When the last one is completed, cancelled or deleted the vehicle becomes `ACTIVE` again. A vehicle someone put under maintenance by hand is left alone.
+- While any record is `IN_PROGRESS` the vehicle is `MAINTENANCE`. When the last one is completed, cancelled or deleted the vehicle becomes `ACTIVE` again. A vehicle someone put under maintenance by hand is left alone.
 - A record cannot be moved to another vehicle (422).
 
 ## Assignments (`/assignments`)
@@ -79,6 +97,12 @@ Rules:
 | GET | `/{id}` | |
 
 (`POST /{id}/end` rather than `DELETE`/`PATCH`: the record is kept, and the CORS policy allows `GET, POST, PUT, DELETE`.)
+
+### Changing the driver
+
+`POST /assignments/change` with `{vehicleId, driverId, notes}` gives a vehicle that already has a driver a **different** one in a single transaction: the current assignment ends (and stays as history) and the new one starts. Returns 201 and the new assignment.
+
+It applies every rule of assigning to the new driver (active, licence not expired, not already driving another vehicle) and checks everything **before** changing anything, so a refusal (422) leaves the current driver exactly as they were. It is also a 422 if the vehicle has no driver (use assign) or the driver is already driving this vehicle.
 
 Assigning requires an `ACTIVE` vehicle, an `ACTIVE` driver whose licence has not expired, and that neither already has an active assignment (422 with a sentence naming who or what is in the way). One driver per vehicle and one vehicle per driver is also enforced by unique database constraints, so two simultaneous requests cannot both succeed.
 
@@ -116,6 +140,10 @@ Documents and driver licences that are expired or expire within `days` (1 to 365
 ```
 
 `available` means active and without a driver. Expired and expiring-soon counts exclude out-of-service (inactive) vehicles and drivers; `documents.total` counts all documents.
+
+## Upgrading an existing database
+
+Two values were renamed: vehicle status `UNDER_MAINTENANCE` is now `MAINTENANCE`, and document type `ROAD_TAX` is now `TAX_TOKEN`. Hibernate never alters an existing table's CHECK constraint, so on PostgreSQL the backend converts old databases itself at startup (`LegacyEnumMigration`): it drops the stale constraint, converts the rows and adds the constraint back with the new values, in one transaction. It does nothing on a fresh or already converted database, so it is safe on every start. It was tested by booting the new version over a database created by the previous one.
 
 ## Settings
 

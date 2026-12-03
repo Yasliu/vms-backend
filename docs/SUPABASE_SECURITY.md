@@ -56,7 +56,7 @@ Every row must say `true`, and the Table Editor should no longer show UNRESTRICT
 curl "https://<project-ref>.supabase.co/rest/v1/app_users?select=*" -H "apikey: <anon key>"
 ```
 
-Run the check again after the backend has created the fleet tables (`drivers`, `vehicle_documents`, `maintenance_records`, `vehicle_assignments`) for the first time.
+Run the check again after the backend has created new tables for the first time (`drivers`, `vehicle_documents`, `vehicle_document_files`, `maintenance_records`, `vehicle_assignments`). If part B (the trigger) was run before that deploy they are protected automatically; if not, run part A again. The document files are in `vehicle_document_files`, so this table in particular must show `true`.
 
 ## Also
 
