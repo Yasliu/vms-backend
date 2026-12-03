@@ -98,6 +98,10 @@ Drivers, vehicle documents with expiry tracking, maintenance, driver-to-vehicle 
 
 Endpoints, fields, business rules and the exact meaning of "expiring soon" are in [`docs/FLEET_API.md`](docs/FLEET_API.md). Settings: `EXPIRY_WARNING_DAYS` (default 30) and `FLEET_TIME_ZONE` (default `UTC`).
 
+## Deploying on Supabase
+
+Supabase exposes unprotected `public` tables through its REST API. Run the one-off script in [`docs/SUPABASE_SECURITY.md`](docs/SUPABASE_SECURITY.md) (Row Level Security on every table, including ones created later); it does not affect this backend.
+
 ## Not done yet
 
 - **Document files:** documents hold metadata and expiry dates only; uploading and storing the scanned file (disk or object storage) is a follow-up.
