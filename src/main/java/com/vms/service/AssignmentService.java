@@ -15,6 +15,7 @@ import com.vms.repository.AssignmentSpecifications;
 import com.vms.repository.DriverRepository;
 import com.vms.repository.VehicleRepository;
 import java.time.Clock;
+import java.time.Instant;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -27,6 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>The driver must be ACTIVE and their licence must not be expired.</li>
  *   <li>A vehicle has at most one driver and a driver at most one vehicle at a time. This is also enforced by
  *       unique constraints in the database, so two simultaneous requests cannot both succeed.</li>
+ *   <li>Changing the driver ends the current assignment and starts a new one in a single transaction.</li>
  *   <li>Ending an assignment keeps it as history; assignments are never edited or deleted on their own.</li>
  * </ul>
  */
@@ -51,16 +53,63 @@ public class AssignmentService {
 
     @Transactional
     public AssignmentResponse assign(AssignmentRequest request) {
-        Vehicle vehicle = vehicles.findById(request.vehicleId())
-                .orElseThrow(() -> new ResourceNotFoundException("Vehicle", request.vehicleId()));
-        Driver driver = drivers.findById(request.driverId())
-                .orElseThrow(() -> new ResourceNotFoundException("Driver", request.driverId()));
+        Vehicle vehicle = findVehicle(request.vehicleId());
+        Driver driver = findDriver(request.driverId());
+        ensureVehicleCanBeDriven(vehicle);
+        ensureDriverCanDrive(driver);
+        assignments.findByVehicle_IdAndUnassignedAtIsNull(vehicle.getId()).ifPresent(a -> {
+            throw new BusinessRuleException(vehicle.getVehicleNumber() + " is already assigned to "
+                    + a.getDriver().getFullName() + ".");
+        });
+        ensureDriverIsFree(driver);
+        return AssignmentResponse.from(save(new Assignment(vehicle, driver, clock.instant(),
+                Text.blankToNull(request.notes()))));
+    }
 
+    /**
+     * Gives a vehicle that already has a driver a different one, in one step: the current assignment
+     * ends (and stays as history) and the new one starts. Everything is checked first, so a refusal
+     * leaves the current driver exactly as they were.
+     */
+    @Transactional
+    public AssignmentResponse change(AssignmentRequest request) {
+        Vehicle vehicle = findVehicle(request.vehicleId());
+        Driver driver = findDriver(request.driverId());
+        ensureVehicleCanBeDriven(vehicle);
+        ensureDriverCanDrive(driver);
+        Assignment current = assignments.findByVehicle_IdAndUnassignedAtIsNull(vehicle.getId())
+                .orElseThrow(() -> new BusinessRuleException(vehicle.getVehicleNumber()
+                        + " has no driver to change. Assign a driver instead."));
+        if (current.getDriver().getId().equals(driver.getId())) {
+            throw new BusinessRuleException(driver.getFullName() + " is already driving "
+                    + vehicle.getVehicleNumber() + ".");
+        }
+        ensureDriverIsFree(driver);
+
+        Instant now = clock.instant();
+        current.end(now);
+        // The old row must be written first: only one active assignment per vehicle may exist at a time.
+        assignments.saveAndFlush(current);
+        return AssignmentResponse.from(save(new Assignment(vehicle, driver, now, Text.blankToNull(request.notes()))));
+    }
+
+    private Vehicle findVehicle(Long id) {
+        return vehicles.findById(id).orElseThrow(() -> new ResourceNotFoundException("Vehicle", id));
+    }
+
+    private Driver findDriver(Long id) {
+        return drivers.findById(id).orElseThrow(() -> new ResourceNotFoundException("Driver", id));
+    }
+
+    private void ensureVehicleCanBeDriven(Vehicle vehicle) {
         if (vehicle.getStatus() != VehicleStatus.ACTIVE) {
             throw new BusinessRuleException(vehicle.getVehicleNumber() + " is "
-                    + (vehicle.getStatus() == VehicleStatus.UNDER_MAINTENANCE ? "under maintenance" : "inactive")
+                    + (vehicle.getStatus() == VehicleStatus.MAINTENANCE ? "under maintenance" : "inactive")
                     + " and cannot be assigned a driver.");
         }
+    }
+
+    private void ensureDriverCanDrive(Driver driver) {
         if (driver.getStatus() != DriverStatus.ACTIVE) {
             throw new BusinessRuleException(driver.getFullName() + " is "
                     + (driver.getStatus() == DriverStatus.ON_LEAVE ? "on leave" : "inactive")
@@ -70,18 +119,18 @@ public class AssignmentService {
             throw new BusinessRuleException(driver.getFullName() + "'s licence expired on "
                     + driver.getLicenseExpiryDate() + " and cannot be assigned a vehicle.");
         }
-        assignments.findByVehicle_IdAndUnassignedAtIsNull(vehicle.getId()).ifPresent(a -> {
-            throw new BusinessRuleException(vehicle.getVehicleNumber() + " is already assigned to "
-                    + a.getDriver().getFullName() + ".");
-        });
+    }
+
+    private void ensureDriverIsFree(Driver driver) {
         assignments.findByDriver_IdAndUnassignedAtIsNull(driver.getId()).ifPresent(a -> {
             throw new BusinessRuleException(driver.getFullName() + " is already driving "
                     + a.getVehicle().getVehicleNumber() + ".");
         });
+    }
 
-        Assignment assignment = new Assignment(vehicle, driver, clock.instant(), Text.blankToNull(request.notes()));
+    private Assignment save(Assignment assignment) {
         try {
-            return AssignmentResponse.from(assignments.saveAndFlush(assignment));
+            return assignments.saveAndFlush(assignment);
         } catch (DataIntegrityViolationException ex) {
             // The checks above can lose a race; the unique constraints decide, and we report it the same way.
             throw new BusinessRuleException("The vehicle or the driver was just assigned by someone else. "

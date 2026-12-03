@@ -36,6 +36,15 @@ public class AssignmentController {
         return ResponseEntity.created(location).body(created);
     }
 
+    /** Gives a vehicle that has a driver a different one: ends the current assignment and starts a new one. */
+    @PostMapping("/change")
+    public ResponseEntity<AssignmentResponse> change(@Valid @RequestBody AssignmentRequest request) {
+        AssignmentResponse created = service.change(request);
+        var location = ServletUriComponentsBuilder.fromCurrentContextPath().path("/api/v1/assignments/{id}")
+                .buildAndExpand(created.id()).toUri();
+        return ResponseEntity.created(location).body(created);
+    }
+
     /** Ends an assignment. POST rather than DELETE because the record is kept as history. */
     @PostMapping("/{id}/end")
     public AssignmentResponse end(@PathVariable Long id) {

@@ -106,7 +106,7 @@ class DocumentApiIntegrationTest extends FleetApiTestBase {
         long a = newVehicle("AAA 1");
         long b = newVehicle("BBB 2");
         create(a, "INSURANCE", "POL-A", today().minusDays(3));      // expired
-        create(a, "ROAD_TAX", "TAX-A", today().plusDays(7));        // expiring soon
+        create(a, "TAX_TOKEN", "TAX-A", today().plusDays(7));        // expiring soon
         create(b, "INSURANCE", "POL-B", today().plusDays(300));     // valid
         create(b, "REGISTRATION", "REG-B", null);                    // no expiry
 
@@ -126,7 +126,7 @@ class DocumentApiIntegrationTest extends FleetApiTestBase {
     void listsAreSortedByExpiryDateSoTheMostUrgentComesFirst() throws Exception {
         long vehicle = newVehicle("AAA 1");
         create(vehicle, "INSURANCE", "LATER", today().plusDays(50));
-        create(vehicle, "ROAD_TAX", "SOONER", today().plusDays(5));
+        create(vehicle, "TAX_TOKEN", "SOONER", today().plusDays(5));
 
         getJson(DOCS).andExpect(jsonPath("$.content[0].documentNumber", is("SOONER")));
     }

@@ -100,12 +100,12 @@ class VehicleApiIntegrationTest {
 
         @Test
         void honoursExplicitStatusAndPersistsTheVehicle() throws Exception {
-            createRaw(json("DHAKA-1", "UNDER_MAINTENANCE")).andExpect(status().isCreated())
-                    .andExpect(jsonPath("$.status", is("UNDER_MAINTENANCE")));
+            createRaw(json("DHAKA-1", "MAINTENANCE")).andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.status", is("MAINTENANCE")));
 
             assertThat(repository.findAll()).singleElement().satisfies(v -> {
                 assertThat(v.getVehicleNumber()).isEqualTo("DHAKA-1");
-                assertThat(v.getStatus()).isEqualTo(VehicleStatus.UNDER_MAINTENANCE);
+                assertThat(v.getStatus()).isEqualTo(VehicleStatus.MAINTENANCE);
             });
         }
 

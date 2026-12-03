@@ -27,8 +27,8 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>COMPLETED records get today's date as completion date unless one is given, which cannot be in the future.
  *       The completion date is only allowed on COMPLETED records.</li>
  *   <li>Work can only be IN_PROGRESS on a vehicle that is not INACTIVE and has no active driver assignment.</li>
- *   <li>While any record is IN_PROGRESS the vehicle is UNDER_MAINTENANCE; when the last one finishes (completed,
- *       cancelled or deleted) an UNDER_MAINTENANCE vehicle becomes ACTIVE again. A vehicle put under maintenance
+ *   <li>While any record is IN_PROGRESS the vehicle is MAINTENANCE; when the last one finishes (completed,
+ *       cancelled or deleted) an MAINTENANCE vehicle becomes ACTIVE again. A vehicle put under maintenance
  *       by hand is left alone unless an IN_PROGRESS record was involved.</li>
  *   <li>A record belongs to one vehicle for life.</li>
  * </ul>
@@ -159,9 +159,9 @@ public class MaintenanceService {
         }
         boolean workInProgress = records.existsByVehicle_IdAndStatus(vehicle.getId(), MaintenanceStatus.IN_PROGRESS);
         if (workInProgress && vehicle.getStatus() == VehicleStatus.ACTIVE) {
-            vehicle.setStatus(VehicleStatus.UNDER_MAINTENANCE);
+            vehicle.setStatus(VehicleStatus.MAINTENANCE);
             vehicles.save(vehicle);
-        } else if (!workInProgress && vehicle.getStatus() == VehicleStatus.UNDER_MAINTENANCE) {
+        } else if (!workInProgress && vehicle.getStatus() == VehicleStatus.MAINTENANCE) {
             vehicle.setStatus(VehicleStatus.ACTIVE);
             vehicles.save(vehicle);
         }

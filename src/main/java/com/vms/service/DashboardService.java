@@ -57,7 +57,7 @@ public class DashboardService {
 
         long vActive = vehicles.countByStatus(VehicleStatus.ACTIVE);
         long vInactive = vehicles.countByStatus(VehicleStatus.INACTIVE);
-        long vMaintenance = vehicles.countByStatus(VehicleStatus.UNDER_MAINTENANCE);
+        long vMaintenance = vehicles.countByStatus(VehicleStatus.MAINTENANCE);
         long dActive = drivers.countByStatus(DriverStatus.ACTIVE);
         long dLeave = drivers.countByStatus(DriverStatus.ON_LEAVE);
         long dInactive = drivers.countByStatus(DriverStatus.INACTIVE);

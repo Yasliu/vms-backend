@@ -185,7 +185,7 @@ class VehicleServiceTest {
             when(repository.findById(1L)).thenReturn(Optional.of(v));
             when(assignments.findByVehicle_IdAndUnassignedAtIsNull(1L)).thenReturn(Optional.of(activeAssignment(v)));
             var request = new VehicleUpdateRequest("DHAKA-11-2345", "Acme Logistics", "Truck", "Volvo", "FH16",
-                    VehicleStatus.UNDER_MAINTENANCE);
+                    VehicleStatus.MAINTENANCE);
 
             assertThatThrownBy(() -> service.update(1L, request)).isInstanceOf(BusinessRuleException.class)
                     .hasMessageContaining("Rahim Uddin").hasMessageContaining("End the assignment");

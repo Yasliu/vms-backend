@@ -41,7 +41,9 @@ class FleetSecurityIntegrationTest {
                 get("/api/v1/maintenance"), get("/api/v1/maintenance/1"), json(post("/api/v1/maintenance")),
                 json(put("/api/v1/maintenance/1")), delete("/api/v1/maintenance/1"),
                 get("/api/v1/assignments"), get("/api/v1/assignments/1"), json(post("/api/v1/assignments")),
-                post("/api/v1/assignments/1/end"),
+                post("/api/v1/assignments/1/end"), json(post("/api/v1/assignments/change")),
+                get("/api/v1/documents/1/file"), delete("/api/v1/documents/1/file"),
+                post("/api/v1/documents/1/file").contentType(MediaType.MULTIPART_FORM_DATA),
                 get("/api/v1/dashboard"), get("/api/v1/expiries"));
 
         for (MockHttpServletRequestBuilder call : calls) {

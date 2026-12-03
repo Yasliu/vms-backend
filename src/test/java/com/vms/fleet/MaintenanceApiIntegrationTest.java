@@ -87,7 +87,7 @@ class MaintenanceApiIntegrationTest extends FleetApiTestBase {
 
         putJson(MAINT + "/" + id, body(vehicle, "REPAIR", "Gearbox", "IN_PROGRESS", today(), null, null))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status", is("IN_PROGRESS")));
-        assertThat(vehicleStatus(vehicle)).isEqualTo(VehicleStatus.UNDER_MAINTENANCE);
+        assertThat(vehicleStatus(vehicle)).isEqualTo(VehicleStatus.MAINTENANCE);
 
         putJson(MAINT + "/" + id, body(vehicle, "REPAIR", "Gearbox", "COMPLETED", today(), null, "450.00"))
                 .andExpect(status().isOk())
@@ -138,7 +138,7 @@ class MaintenanceApiIntegrationTest extends FleetApiTestBase {
         long vehicle = newVehicle("DHAKA 1");
         long id = idOf(postJson(MAINT, body(vehicle, "REPAIR", "x", "IN_PROGRESS", today(), null, null))
                 .andExpect(status().isCreated()));
-        assertThat(vehicleStatus(vehicle)).isEqualTo(VehicleStatus.UNDER_MAINTENANCE);
+        assertThat(vehicleStatus(vehicle)).isEqualTo(VehicleStatus.MAINTENANCE);
 
         deleteJson(MAINT + "/" + id).andExpect(status().isNoContent());
 

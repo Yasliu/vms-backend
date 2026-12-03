@@ -124,7 +124,7 @@ class MaintenanceServiceTest {
 
             service.create(request(MaintenanceStatus.IN_PROGRESS, null));
 
-            assertThat(vehicle.getStatus()).isEqualTo(VehicleStatus.UNDER_MAINTENANCE);
+            assertThat(vehicle.getStatus()).isEqualTo(VehicleStatus.MAINTENANCE);
             verify(vehicles).save(vehicle);
         }
 
@@ -165,7 +165,7 @@ class MaintenanceServiceTest {
         @Test
         void finishingTheLastJobReturnsTheVehicleToActive() {
             existing(MaintenanceStatus.IN_PROGRESS);
-            vehicle.setStatus(VehicleStatus.UNDER_MAINTENANCE);
+            vehicle.setStatus(VehicleStatus.MAINTENANCE);
             when(records.existsByVehicle_IdAndStatus(any(), org.mockito.ArgumentMatchers.eq(MaintenanceStatus.IN_PROGRESS)))
                     .thenReturn(false);
 
@@ -177,23 +177,23 @@ class MaintenanceServiceTest {
         @Test
         void aVehicleStaysUnderMaintenanceWhileAnotherJobIsStillRunning() {
             existing(MaintenanceStatus.IN_PROGRESS);
-            vehicle.setStatus(VehicleStatus.UNDER_MAINTENANCE);
+            vehicle.setStatus(VehicleStatus.MAINTENANCE);
             when(records.existsByVehicle_IdAndStatus(any(), org.mockito.ArgumentMatchers.eq(MaintenanceStatus.IN_PROGRESS)))
                     .thenReturn(true);
 
             service.update(7L, request(MaintenanceStatus.CANCELLED, null));
 
-            assertThat(vehicle.getStatus()).isEqualTo(VehicleStatus.UNDER_MAINTENANCE);
+            assertThat(vehicle.getStatus()).isEqualTo(VehicleStatus.MAINTENANCE);
         }
 
         @Test
         void completingAnUnrelatedScheduledRecordLeavesAHandSetStatusAlone() {
             existing(MaintenanceStatus.SCHEDULED);
-            vehicle.setStatus(VehicleStatus.UNDER_MAINTENANCE);
+            vehicle.setStatus(VehicleStatus.MAINTENANCE);
 
             service.update(7L, request(MaintenanceStatus.COMPLETED, null));
 
-            assertThat(vehicle.getStatus()).isEqualTo(VehicleStatus.UNDER_MAINTENANCE);
+            assertThat(vehicle.getStatus()).isEqualTo(VehicleStatus.MAINTENANCE);
             verify(vehicles, never()).save(any());
         }
 
@@ -224,7 +224,7 @@ class MaintenanceServiceTest {
     @DisplayName("deleting the running job releases the vehicle")
     void deletingTheRunningJobReleasesTheVehicle() {
         existing(MaintenanceStatus.IN_PROGRESS);
-        vehicle.setStatus(VehicleStatus.UNDER_MAINTENANCE);
+        vehicle.setStatus(VehicleStatus.MAINTENANCE);
         when(records.existsByVehicle_IdAndStatus(any(), org.mockito.ArgumentMatchers.eq(MaintenanceStatus.IN_PROGRESS)))
                 .thenReturn(false);
 

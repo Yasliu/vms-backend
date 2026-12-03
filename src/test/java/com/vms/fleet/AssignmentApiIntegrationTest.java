@@ -81,7 +81,7 @@ class AssignmentApiIntegrationTest extends FleetApiTestBase {
     @Test
     void ineligibleVehiclesAndDriversAreRefusedWithAClearReason() throws Exception {
         long active = newVehicle("AAA 1");
-        long maintenance = newVehicle("BBB 2", "Van", "Acme", VehicleStatus.UNDER_MAINTENANCE);
+        long maintenance = newVehicle("BBB 2", "Van", "Acme", VehicleStatus.MAINTENANCE);
         long inactive = newVehicle("CCC 3", "Van", "Acme", VehicleStatus.INACTIVE);
         long driver = newDriver("Rahim", "DL 1", today().plusYears(1));
         long expired = newDriver("Expired Ed", "DL 2", today().minusDays(2));

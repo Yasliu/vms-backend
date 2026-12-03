@@ -45,7 +45,7 @@ class FleetOverviewApiIntegrationTest extends FleetApiTestBase {
         long truck = newVehicle("AAA 1", "Truck", "Acme", VehicleStatus.ACTIVE);
         long van = newVehicle("BBB 2", "Van", "Acme", VehicleStatus.ACTIVE);
         newVehicle("CCC 3", "Truck", "Acme", VehicleStatus.INACTIVE);
-        newVehicle("DDD 4", "Truck", "Acme", VehicleStatus.UNDER_MAINTENANCE);
+        newVehicle("DDD 4", "Truck", "Acme", VehicleStatus.MAINTENANCE);
         long rahim = newDriver("Rahim", "DL 1", today().plusYears(1));
         newDriver("Karim", "DL 2", today().plusDays(7));          // licence expiring soon
         newDriver("Expired Ed", "DL 3", today().minusDays(4));    // licence expired
@@ -57,7 +57,7 @@ class FleetOverviewApiIntegrationTest extends FleetApiTestBase {
                 .andExpect(status().isCreated());
 
         document(truck, "INSURANCE", today().minusDays(2));       // expired
-        document(truck, "ROAD_TAX", today().plusDays(10));        // expiring soon
+        document(truck, "TAX_TOKEN", today().plusDays(10));        // expiring soon
         document(van, "INSURANCE", today().plusDays(200));        // valid
         document(van, "REGISTRATION", null);                      // no expiry
 
@@ -101,7 +101,7 @@ class FleetOverviewApiIntegrationTest extends FleetApiTestBase {
         newDriver("Karim", "DL 2", today().plusDays(7));
         newDriver("Expired Ed", "DL 3", today().minusDays(4));
         document(vehicle, "INSURANCE", today().minusDays(2));
-        document(vehicle, "ROAD_TAX", today().plusDays(20));
+        document(vehicle, "TAX_TOKEN", today().plusDays(20));
         document(vehicle, "PERMIT", today().plusDays(60));  // outside the default window
         document(vehicle, "REGISTRATION", null);             // never expires
 
@@ -116,14 +116,14 @@ class FleetOverviewApiIntegrationTest extends FleetApiTestBase {
                 .andExpect(jsonPath("$[1].subject", is("AAA 1")))
                 .andExpect(jsonPath("$[2].subject", is("Karim")))
                 .andExpect(jsonPath("$[2].status", is("EXPIRING_SOON")))
-                .andExpect(jsonPath("$[3].title", is("Road tax")));
+                .andExpect(jsonPath("$[3].title", is("Tax token")));
     }
 
     @Test
     void expiriesCanBeNarrowedByWindowAndStatus() throws Exception {
         long vehicle = newVehicle("AAA 1");
         document(vehicle, "INSURANCE", today().minusDays(2));
-        document(vehicle, "ROAD_TAX", today().plusDays(20));
+        document(vehicle, "TAX_TOKEN", today().plusDays(20));
         document(vehicle, "PERMIT", today().plusDays(60));
 
         getJson("/api/v1/expiries?days=90").andExpect(jsonPath("$", hasSize(3)));

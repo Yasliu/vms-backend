@@ -49,6 +49,15 @@ public class VehicleDocument {
     @Column(length = 500)
     private String notes;
 
+    @Column(name = "file_name", length = 150)
+    private String fileName;
+
+    @Column(name = "file_content_type", length = 100)
+    private String fileContentType;
+
+    @Column(name = "file_size")
+    private Long fileSize;
+
     protected VehicleDocument() {
     }
 
@@ -71,4 +80,21 @@ public class VehicleDocument {
     public void setExpiryDate(LocalDate expiryDate) { this.expiryDate = expiryDate; }
     public String getNotes() { return notes; }
     public void setNotes(String notes) { this.notes = notes; }
+
+    public boolean hasFile() { return fileName != null; }
+    public String getFileName() { return fileName; }
+    public String getFileContentType() { return fileContentType; }
+    public Long getFileSize() { return fileSize; }
+
+    public void setFile(String name, String contentType, long size) {
+        this.fileName = name;
+        this.fileContentType = contentType;
+        this.fileSize = size;
+    }
+
+    public void clearFile() {
+        this.fileName = null;
+        this.fileContentType = null;
+        this.fileSize = null;
+    }
 }

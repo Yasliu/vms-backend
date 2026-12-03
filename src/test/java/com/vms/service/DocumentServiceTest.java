@@ -17,6 +17,7 @@ import com.vms.entity.VehicleStatus;
 import com.vms.exception.BusinessRuleException;
 import com.vms.exception.InvalidRequestException;
 import com.vms.exception.ResourceNotFoundException;
+import com.vms.repository.DocumentFileContentRepository;
 import com.vms.repository.VehicleDocumentRepository;
 import com.vms.repository.VehicleRepository;
 import java.time.Clock;
@@ -41,6 +42,9 @@ class DocumentServiceTest {
     VehicleDocumentRepository documents;
 
     @Mock
+    DocumentFileContentRepository contents;
+
+    @Mock
     VehicleRepository vehicles;
 
     Vehicle vehicle = new Vehicle("DHAKA 1", "Acme", "Van", "Ford", "Transit", VehicleStatus.ACTIVE);
@@ -49,7 +53,7 @@ class DocumentServiceTest {
     @BeforeEach
     void setUp() {
         ReflectionTestUtils.setField(vehicle, "id", 1L);
-        service = new DocumentService(documents, vehicles, new ExpiryPolicy(CLOCK, 30, "UTC"));
+        service = new DocumentService(documents, contents, vehicles, new ExpiryPolicy(CLOCK, 30, "UTC"));
     }
 
     private static DocumentRequest request(DocumentType type, String title, LocalDate issue, LocalDate expiry) {

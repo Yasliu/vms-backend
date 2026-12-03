@@ -16,11 +16,15 @@ public record DocumentResponse(
         LocalDate expiryDate,
         ExpiryStatus expiryStatus,
         Long daysRemaining,
-        String notes) {
+        String notes,
+        boolean hasFile,
+        String fileName,
+        String fileContentType,
+        Long fileSize) {
 
     public static DocumentResponse from(VehicleDocument d, ExpiryStatus status, Long daysRemaining) {
         return new DocumentResponse(d.getId(), d.getVehicle().getId(), d.getVehicle().getVehicleNumber(), d.getType(),
                 d.getTitle(), d.getDocumentNumber(), d.getIssueDate(), d.getExpiryDate(), status, daysRemaining,
-                d.getNotes());
+                d.getNotes(), d.hasFile(), d.getFileName(), d.getFileContentType(), d.getFileSize());
     }
 }

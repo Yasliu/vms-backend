@@ -105,7 +105,7 @@ class AssignmentServiceTest {
     @DisplayName("a vehicle under maintenance or inactive is refused")
     void vehicleMustBeActive() {
         found();
-        vehicle.setStatus(VehicleStatus.UNDER_MAINTENANCE);
+        vehicle.setStatus(VehicleStatus.MAINTENANCE);
         assertRefused("under maintenance");
 
         vehicle.setStatus(VehicleStatus.INACTIVE);
@@ -180,5 +180,38 @@ class AssignmentServiceTest {
         assertThat(ended.unassignedAt()).isEqualTo(NOW);
         assertThatThrownBy(() -> service.end(5L)).isInstanceOf(BusinessRuleException.class)
                 .hasMessageContaining("already ended");
+    }
+
+    @Test
+    @DisplayName("changing the driver writes the ended assignment before the new one, so the unique constraints hold")
+    void changeOrdersTheWrites() {
+        found();
+        Driver old = new Driver("Old Driver", null, null, "DL-0", TODAY.plusYears(1), DriverStatus.ACTIVE);
+        ReflectionTestUtils.setField(old, "id", 9L);
+        Assignment current = new Assignment(vehicle, old, NOW.minusSeconds(60), null);
+        when(assignments.findByVehicle_IdAndUnassignedAtIsNull(any())).thenReturn(Optional.of(current));
+        when(assignments.saveAndFlush(any(Assignment.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        AssignmentResponse created = service.change(new AssignmentRequest(1L, 2L, null));
+
+        var order = org.mockito.Mockito.inOrder(assignments);
+        order.verify(assignments).saveAndFlush(current);
+        order.verify(assignments).saveAndFlush(org.mockito.ArgumentMatchers.argThat(a -> a != current && a.isActive()));
+        assertThat(current.isActive()).isFalse();
+        assertThat(current.getUnassignedAt()).isEqualTo(NOW);
+        assertThat(created.driverName()).isEqualTo("Rahim Uddin");
+    }
+
+    @Test
+    @DisplayName("a refused change does not end the current assignment")
+    void refusedChangeTouchesNothing() {
+        found();
+        driver.setStatus(DriverStatus.INACTIVE);
+
+        assertThatThrownBy(() -> service.change(new AssignmentRequest(1L, 2L, null)))
+                .isInstanceOf(BusinessRuleException.class).hasMessageContaining("inactive");
+
+        verify(assignments, never()).saveAndFlush(any());
+        verify(assignments, never()).save(any());
     }
 }
